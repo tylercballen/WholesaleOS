@@ -9,13 +9,47 @@ Offers:{table:'offers',title:'Offers',icon:FileText,cols:['seller','address','of
 Deals:{table:'deals',title:'Contracts',icon:Handshake,cols:['deal_name','address','seller','buyer','deal_type','closing_date','estimated_spread','status'],fields:[['deal_name','Deal name / ID','text',1],['address','Property address','text',1],['seller','Seller','text'],['buyer','End buyer','text'],['deal_type','Deal type','select',TYPES.join('|')],['contract_date','Contract date','date'],['closing_date','Target closing','date'],['purchase_price','Seller purchase price ($)','number'],['buyer_price','Buyer / assignment price ($)','number'],['earnest_money','Earnest money ($)','number'],['estimated_spread','Estimated assignment / gross spread ($)','number'],['title_company','Title / escrow company','text'],['status','Deal status','select','Lead|Offer accepted|Under contract|Due diligence|Clear to close|Closed|Cancelled'],['finance_terms','Finance terms / notes','textarea']]}
 };
 C.Closed={...C.Deals,title:'Closed'};
-function App(){const[session,S]=useState(null),[email,E]=useState(''),[password,P]=useState(''),[authErr,AE]=useState('');
-useEffect(()=>{if(!supabase)return;const{data:{subscription}}=supabase.auth.onAuthStateChange((_,s)=>{S(s);if(s)P('')});return()=>subscription.unsubscribe()},[]);
-async function auth(e){e.preventDefault();AE('');let res=await supabase.auth.signInWithPassword({email,password});if(res.error)AE(res.error.message)}
-
+function App(){
+const [session,S]=useState(null),[email,E]=useState(''),[password,P]=useState(''),[confirmPassword,CP]=useState(''),[authErr,AE]=useState(''),[notice,N]=useState(''),[busy,B]=useState(false),[initialized,I]=useState(false);
+const [mode,M]=useState(()=>new URLSearchParams(window.location.search).get('recovery')==='1'||new URLSearchParams(window.location.hash.slice(1)).get('type')==='recovery'?'waiting':'login');
+useEffect(()=>{if(!supabase)return;const{data:{subscription}}=supabase.auth.onAuthStateChange((event,s)=>{
+S(s);if(s)P('');
+if(event==='PASSWORD_RECOVERY'){M('reset');AE('');N('');}
+if(event==='INITIAL_SESSION')I(true);
+if(event==='SIGNED_OUT'){M(old=>old==='reset'?'login':old);CP('');}
+});return()=>subscription.unsubscribe()},[]);
+function clearRecoveryUrl(){window.history.replaceState(null,'',window.location.pathname);}
+function switchMode(next){AE('');N('');P('');CP('');M(next);}
+async function auth(e){e.preventDefault();if(busy)return;B(true);AE('');N('');
+try{
+if(mode==='forgot'){
+const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:'https://wholesale-os-zeta.vercel.app/?recovery=1'});
+if(error){AE('Unable to send the recovery request. Please wait and try again.');return;}
+N('If an eligible account exists, a recovery email will be sent. Check your inbox and spam folder.');
+}else if(mode==='reset'){
+if(password.length<12||password!==confirmPassword){AE('Use at least 12 characters and make sure both passwords match.');return;}
+const {error}=await supabase.auth.updateUser({password});
+if(error){AE(error.message);return;}
+P('');CP('');M('finishing');
+const result=await supabase.auth.signOut({scope:'global'});
+if(result.error){AE('Password updated, but sign-out failed. Please retry sign-out.');return;}
+clearRecoveryUrl();M('login');N('Password updated. Sign in with your new password.');
+}else{
+const {error}=await supabase.auth.signInWithPassword({email:email.trim(),password});
+if(error)AE(error.message);
+}
+}catch{AE('Request failed. Check your connection and try again.');}finally{B(false);}}
+async function leaveRecovery(){if(busy)return;B(true);AE('');try{const {error}=await supabase.auth.signOut({scope:mode==='finishing'?'global':'local'});if(error){AE('Could not sign out. Please retry.');return;}clearRecoveryUrl();switchMode('login');}catch{AE('Could not sign out. Please retry.');}finally{B(false);}}
 if(!supabase)return <div className="auth"><h1>WholesaleOS CRM</h1><p>Connect Supabase: copy .env.example to .env and add your project URL and anon key.</p></div>;
-if(!session)return <div className="auth"><form onSubmit={auth}><h1>WholesaleOS</h1><p>Wholesaling CRM</p><h2>Sign in</h2><label>Email<input type="email" required value={email} onChange={e=>E(e.target.value)}/></label><label>Password<input type="password" minLength="6" required value={password} onChange={e=>P(e.target.value)}/></label>{authErr&&<p>{authErr}</p>}<button>Sign in</button></form></div>;
-
+if(!initialized)return <div className="auth"><p>Checking your secure session…</p></div>;
+if(mode==='waiting'||mode==='finishing'||(mode==='reset'&&!session))return <div className="auth"><form onSubmit={e=>{e.preventDefault();leaveRecovery()}}><h1>WholesaleOS</h1><h2>{mode==='finishing'?'Password updated':'Recovery link unavailable'}</h2><p>{mode==='finishing'?'Sign out to finish the password change.':'This link may be expired, invalid, or already used. Return to sign in and request a new link.'}</p>{authErr&&<p role="alert">{authErr}</p>}<button disabled={busy}>Return to sign in</button></form></div>;
+if(mode==='reset'||mode==='forgot'||!session)return <div className="auth"><form onSubmit={auth}><h1>WholesaleOS</h1><p>Wholesaling CRM</p><h2>{mode==='reset'?'Choose a new password':mode==='forgot'?'Recover your password':'Sign in'}</h2>
+{mode!=='reset'&&<label>Email<input type="email" autoComplete="email" required value={email} onChange={e=>E(e.target.value)}/></label>}
+{mode!=='forgot'&&<label>{mode==='reset'?'New password':'Password'}<input type="password" autoComplete={mode==='reset'?'new-password':'current-password'} minLength={mode==='reset'?12:6} required value={password} onChange={e=>P(e.target.value)}/></label>}
+{mode==='reset'&&<label>Confirm new password<input type="password" autoComplete="new-password" minLength={12} required value={confirmPassword} onChange={e=>CP(e.target.value)}/></label>}
+{authErr&&<p role="alert">{authErr}</p>}{notice&&<p role="status">{notice}</p>}
+<button disabled={busy}>{busy?'Please wait…':mode==='reset'?'Update password':mode==='forgot'?'Send recovery email':'Sign in'}</button>
+<button type="button" className="light" disabled={busy} onClick={()=>mode==='reset'?leaveRecovery():switchMode(mode==='forgot'?'login':'forgot')}>{mode==='login'?'Forgot password?':'Back to sign in'}</button></form></div>;
 return <Workspace key={session.user.id} session={session}/>}
 function Workspace({session}){const [tab,T]=useState('Dashboard'),[rows,R]=useState({Buyers:[],Sellers:[],Offers:[],Deals:[]}),[q,Q]=useState(''),[modal,MD]=useState(false),[edit,ED]=useState(null),[form,F]=useState({}),[err,ER]=useState(''),[documentDeal,DD]=useState(null),[documents,DOCS]=useState([]),[docCategory,DC]=useState('Purchase agreement'),[docBusy,DB]=useState(false),[ready,Ready]=useState(false);const request=React.useRef(0);
 useEffect(()=>{load();return()=>{request.current++}},[]);
