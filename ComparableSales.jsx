@@ -2,8 +2,9 @@ import React,{useState} from 'react';
 const blank=()=>({address:'',price:'',sqft:''});
 const positive=v=>v!==''&&Number.isFinite(Number(v))&&Number(v)>0;
 const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
-export default function ComparableSales({sqft,onApply}){
+export default function ComparableSales({sqft,onApply,onCompsChange}){
  const [comps,setComps]=useState(()=>[blank(),blank(),blank()]);
+ React.useEffect(()=>{onCompsChange(comps)},[comps,onCompsChange]);
  const valid=comps.filter(c=>positive(c.price)&&positive(c.sqft));
  const avg=valid.length?valid.reduce((s,c)=>s+Number(c.price)/Number(c.sqft),0)/valid.length:null;
  const arv=avg!==null&&positive(sqft)?Math.round(avg*Number(sqft)):null;
