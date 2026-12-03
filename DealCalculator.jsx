@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import CreativeFinance from './CreativeFinance.jsx';
 import SellerOfferSummary from './SellerOfferSummary.jsx';
 import ComparableSales from './ComparableSales.jsx';
 import {calculateCash} from './cashMath.js';
@@ -10,6 +11,9 @@ const initial={percent:'70',arv:'',asking:'',sqft:'',rehabRate:'25',costs:'',pro
 const fields=[['arv','ARV ($)'],['asking','List Price ($)'],['sqft','SQFT'],['rehabRate','Rehab cost per sqft ($)'],['costs','Holding & transaction costs ($)'],['profit','Required profit margin ($)'],['fee','Assignment fee ($)']];
 const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
 export default function DealCalculator({onSaveOffer}){
+ const [strategy,Strategy]=useState('Cash');return <><div className="checks">{['Cash','Seller Finance'].map(t=><button key={t} className={strategy===t?'':'light'} onClick={()=>Strategy(t)}>{t}</button>)}</div><div hidden={strategy!=='Cash'}><CashCalculator onSaveOffer={onSaveOffer}/></div><div hidden={strategy!=='Seller Finance'}><CreativeFinance onSaveOffer={onSaveOffer}/></div></>;
+}
+function CashCalculator({onSaveOffer}){
  const [values,setValues]=useState(initial); const [method,setMethod]=useState('custom'); const [resetKey,setResetKey]=useState(0); const [comps,setComps]=useState([]);
  const [mode,setMode]=useState('quick'),[repairs,setRepairs]=useState({}),[contingency,setContingency]=useState('0');
  const repairValid=Object.values(repairs).every(v=>v===''||(Number.isFinite(Number(v))&&Number(v)>=0))&&contingency!==''&&Number.isFinite(Number(contingency))&&Number(contingency)>=0;
