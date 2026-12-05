@@ -10,4 +10,7 @@ x=calculateSellerFinance({...base,balloonYears:30});near(x.balloon,0);
 assert.equal(calculateSellerFinance({...base,down:200000}),null);assert.equal(calculateSellerFinance({...base,balloonYears:31}),null);
 x=calculateSellerFinance({...base,price:250000-150000,down:20000});near(x.loan,80000);near(x.payment,80000/360);
 assert.deepEqual(calculateCash({arv:230000,asking:180000,sqft:1600,rehabRate:15,costs:15000,profit:35000,fee:10000}),{rehab:24000,buyerMax:156000,sellerMax:146000,askingGap:34000});
+for(const years of [48.1,48.2,48.3,48.7,48.27,30.5]){const x=calculateSellerFinance({price:325000,down:32500,rate:0,years,balloonYears:8});near(x.payment,292500/(years*12));near(x.balloon,292500-x.payment*96);}
+x=calculateSellerFinance({price:325000,down:32500,rate:0,years:292500/505/12,balloonYears:8});near(x.payment,505);near(x.balloon,244020);
+x=calculateSellerFinance({...base,years:2.3,balloonYears:2.3});near(x.balloon,0);
 console.log('Financial calculation regression tests passed');
